@@ -1,0 +1,10 @@
+{
+  "threshold": 0.12,
+  "min_area_px": 6,
+  "reject_length_px": 15.0,
+  "reject_width_px": 1.0,
+  "mm_per_pixel": null,
+  "roi": null,
+  "close_gaps": false,
+  "min_focus_variance": 0.0
+}

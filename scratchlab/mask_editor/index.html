@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:14px system-ui;color:#142d40;background:#f7f9fc}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+button{border:1px solid #cad6df;border-radius:7px;padding:8px 12px;background:white;color:#142d40;cursor:pointer}
+button.primary{background:#0f766e;color:white;border-color:#0f766e}
+canvas{max-width:100%;height:auto;display:block;border-radius:8px;border:1px solid #cad6df;touch-action:none;cursor:crosshair}
+.hint{font-size:12px;color:#526778;margin:8px 0}output{min-width:34px}
+</style>
+</head>
+<body>
+<div class="tools">
+ <label>Nét bút <input id="brush" type="range" min="1" max="40" value="3" aria-label="Độ rộng nét bút"></label>
+ <output id="size">3 px</output>
+ <label><input id="erase" type="checkbox"> Tẩy</label>
+ <button id="undo">Hoàn tác</button><button id="clear">Xóa hết</button>
+ <button id="send" class="primary">Gửi mask</button>
+</div>
+<canvas id="view" width="384" height="256" aria-label="Vẽ vùng xước trên ảnh"></canvas>
+<p class="hint" id="status">Vẽ phủ vùng xước rồi bấm “Gửi mask”. Độ rộng nét tính theo pixel ảnh gốc.</p>
+<script>
+const canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+const mask=document.createElement('canvas'),mctx=mask.getContext('2d',{willReadFrequently:true});
+const tint=document.createElement('canvas'),tctx=tint.getContext('2d');
+let bg=new Image(),currentId=null,drawing=false,last=null,history=[];
+function post(type,extra={}){parent.postMessage({isStreamlitMessage:true,type,...extra},'*')}
+function height(){post('streamlit:setFrameHeight',{height:document.body.scrollHeight+8})}
+function redraw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(bg,0,0);
+ tctx.clearRect(0,0,tint.width,tint.height);tctx.globalCompositeOperation='source-over';tctx.drawImage(mask,0,0);
+ tctx.globalCompositeOperation='source-in';tctx.fillStyle='#ef4444';tctx.fillRect(0,0,tint.width,tint.height);
+ ctx.globalAlpha=.65;ctx.drawImage(tint,0,0);ctx.globalAlpha=1;
+}
+function remember(){history.push(mctx.getImageData(0,0,mask.width,mask.height));if(history.length>15)history.shift()}
+function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}
+function stroke(p){
+ mctx.globalCompositeOperation=document.getElementById('erase').checked?'destination-out':'source-over';
+ mctx.strokeStyle='white';mctx.fillStyle='white';mctx.lineWidth=+document.getElementById('brush').value;mctx.lineCap='round';mctx.lineJoin='round';
+ mctx.beginPath();mctx.moveTo(last[0],last[1]);mctx.lineTo(p[0],p[1]);mctx.stroke();
+ mctx.beginPath();mctx.arc(p[0],p[1],mctx.lineWidth/2,0,Math.PI*2);mctx.fill();last=p;redraw();
+ document.getElementById('status').textContent='Mask đã thay đổi; bấm “Gửi mask” để chuyển sang ứng dụng.';
+}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();remember();drawing=true;last=point(e);canvas.setPointerCapture(e.pointerId);stroke(last)});
+canvas.addEventListener('pointermove',e=>{if(drawing){e.preventDefault();stroke(point(e))}});
+canvas.addEventListener('pointerup',()=>drawing=false);canvas.addEventListener('pointercancel',()=>drawing=false);
+document.getElementById('brush').oninput=e=>document.getElementById('size').textContent=e.target.value+' px';
+document.getElementById('undo').onclick=()=>{if(history.length){mctx.putImageData(history.pop(),0,0);redraw()}};
+document.getElementById('clear').onclick=()=>{remember();mctx.clearRect(0,0,mask.width,mask.height);redraw()};
+document.getElementById('send').onclick=()=>{
+ const out=document.createElement('canvas');out.width=mask.width;out.height=mask.height;const c=out.getContext('2d');
+ c.fillStyle='black';c.fillRect(0,0,out.width,out.height);c.drawImage(mask,0,0);
+ post('streamlit:setComponentValue',{value:{image_id:currentId,mask_png:out.toDataURL('image/png')},dataType:'json'});
+ document.getElementById('status').textContent='Đã gửi mask. Bạn có thể tải PNG hoặc lưu nhãn trong ứng dụng.';
+};
+window.addEventListener('message',event=>{
+ if(event.data.type!=='streamlit:render')return;const args=event.data.args;
+ if(currentId===args.image_id){height();return}currentId=args.image_id;history=[];
+ bg=new Image();bg.onload=()=>{
+   canvas.width=mask.width=tint.width=bg.width;canvas.height=mask.height=tint.height=bg.height;
+   const initial=new Image();initial.onload=()=>{
+     mctx.globalCompositeOperation='source-over';mctx.clearRect(0,0,mask.width,mask.height);mctx.drawImage(initial,0,0);
+     const data=mctx.getImageData(0,0,mask.width,mask.height);
+     for(let i=0;i<data.data.length;i+=4){const on=data.data[i]>0;data.data[i]=data.data[i+1]=data.data[i+2]=255;data.data[i+3]=on?255:0}
+     mctx.putImageData(data,0,0);redraw();height();
+   };initial.src=args.mask;
+ };bg.src=args.image;
+});
+window.addEventListener('resize',height);post('streamlit:componentReady',{apiVersion:1});height();
+</script>
+</body>
+</html>

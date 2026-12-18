@@ -1,0 +1,44 @@
+{
+  "images": 16,
+  "TP": 6,
+  "FN": 0,
+  "FP": 0,
+  "TN": 10,
+  "review_NG": 0,
+  "review_OK": 0,
+  "auto_recall": 1.0,
+  "miss_rate": 0.0,
+  "false_reject_rate": 0.0,
+  "precision": 1.0,
+  "review_rate": 0.0,
+  "automatic_coverage": 1.0,
+  "split": "test",
+  "algorithm": "classical",
+  "config": {
+    "threshold": 0.12,
+    "min_area_px": 6,
+    "reject_length_px": 15.0,
+    "reject_width_px": 1.0,
+    "mm_per_pixel": null,
+    "roi": null,
+    "close_gaps": false,
+    "min_focus_variance": 0.0
+  },
+  "detector": {
+    "name": "classical",
+    "kernel_sizes": [
+      5,
+      11,
+      21
+    ],
+    "polarity": "both"
+  },
+  "masks_evaluated": 16,
+  "pixel_iou": 0.994447015270708,
+  "pixel_dice": 0.997215777262181,
+  "p50_pipeline_ms": 7.589799934066832,
+  "p95_pipeline_ms": 11.116274952655658,
+  "p95_processing_with_decode_ms": 12.922075082315132,
+  "sequential_images_per_second": 102.3294007434694,
+  "timing_scope": "Decode + offline pipeline; excludes camera, UI, PLC and production concurrency."
+}

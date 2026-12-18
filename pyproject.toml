@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scratch-inspection-lab"
+version = "0.1.0"
+description = "Vietnamese scratch inspection research workbench"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26,<3",
+  "opencv-python-headless>=4.10,<5",
+  "pandas>=2.1,<3",
+  "streamlit>=1.29,<2",
+  "Pillow>=10,<13",
+]
+
+[project.optional-dependencies]
+deep = ["torch>=2.6,<3"]
+test = ["pytest>=7.4,<9"]
+
+[project.scripts]
+scratch-lab = "scratchlab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["scratchlab*"]
+
+[tool.setuptools.package-data]
+scratchlab = ["mask_editor/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

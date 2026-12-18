@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.test-tools/
+*.egg-info/
+data/
+artifacts/
+*.log
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+build/
+dist/
+.ruff_cache/
+.mypy_cache/
