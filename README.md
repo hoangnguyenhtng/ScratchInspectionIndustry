@@ -1,161 +1,96 @@
-# Scratch Inspection Lab
+# Vision Scratch Inspection Lab
 
-Ứng dụng tiếng Việt để học, thử nghiệm và đánh giá kiểm tra vết xước. Có giao diện Streamlit, thư viện xử lý độc lập và CLI để tái lập thí nghiệm.
+An experimental computer vision workbench for **industrial surface scratch inspection**. Compare classical image processing, normal-reference modeling and Tiny U-Net segmentation with a Streamlit interface and reproducible command-line experiments.
 
-![Giao diện Scratch Inspection Lab](docs/images/overview.png)
+**Repository:** `vision-scratch-inspection`  
+**Technology:** Python 3.11+, OpenCV, Streamlit, classical morphology, normal reference, optional PyTorch Tiny U-Net  
+**Visibility:** Public  
 
-## Lấy dự án về máy ở nhà
+[Tiếng Việt — Hướng dẫn đầy đủ](README.vi.md) · [System design](docs/THIET_KE.md) · [Practice guide](docs/THUC_HANH.md) · [Demo results](docs/KET_QUA_DEMO.md)
 
-Cài Git và Python 3.11 trở lên, rồi chạy trong PowerShell:
+![Scratch Inspection Lab interface](docs/images/overview.png)
+
+## Features
+
+- Inspect bright and dark scratches using multiscale top-hat/black-hat morphology.
+- Learn a position-dependent normal-reference baseline from aligned OK images.
+- Train a lightweight U-Net with BCE + Dice loss, validation checkpoint selection and tiled inference.
+- Annotate masks, audit dataset manifests and detect group leakage between train, validation and test splits.
+- Restrict inspection to an ROI, estimate physical defect dimensions after calibration, and combine scores from aligned illumination views.
+- Produce OK / NG / REVIEW decisions, annotated images, masks, CSV predictions and JSON metrics.
+
+## Workflow
+
+```mermaid
+flowchart LR
+    A[Image and ROI] --> B[Detector]
+    B --> C[Score map and mask]
+    C --> D[Measure defects]
+    D --> E[OK / NG / REVIEW]
+    E --> F[Report and evaluate]
+```
+
+## Quick start
+
+Use the GitHub **Code** menu to copy the current clone URL, clone the repository, and open its root folder. Follow the environment and project-specific instructions below.
+
+Requires Python 3.11 or later. From a clone of this repository:
 
 ```powershell
-git clone https://github.com/hoangnguyenhtng/ScratchInspectionIndustry.git
-cd ScratchInspectionIndustry
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[test]"
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Mở <http://localhost:8501>. Dữ liệu demo được tạo tự động khi chạy lần đầu. Các mô hình mẫu trong `examples/demo_models/` có sẵn ngay sau khi clone. Trên Linux/macOS, dùng `.venv/bin/python` thay cho `.\.venv\Scripts\python.exe`.
+Open <http://localhost:8501>. The application generates 66 synthetic demo images on its first run. On Linux/macOS, use `.venv/bin/python` in place of the Windows executable path.
 
-Nếu dùng lại bản đã clone, lấy thay đổi mới bằng `git pull --ff-only`.
+For the optional U-Net workflow, install `.[deep,test]` in the same environment. Classical and reference detectors do not require PyTorch.
 
-## Chạy nhanh
+## Reproducible CLI
 
-Yêu cầu Python 3.11 trở lên. Trong thư mục dự án:
+From an activated environment:
 
-```powershell
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-Mở <http://localhost:8501>. Có thể dùng `./run.ps1`; script ưu tiên Python trong `.venv` nếu có. Ứng dụng tự tạo 66 ảnh tổng hợp ở `data/demo` khi chạy lần đầu, không cần tải ảnh hoặc trọng số từ Internet.
-
-Để tạo môi trường riêng:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[test]"
-.\.venv\Scripts\python.exe -m streamlit run app.py
-```
-
-Để dùng U-Net, cài thêm PyTorch vào đúng môi trường đang chạy ứng dụng:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[deep,test]"
-```
-
-Nếu không dùng `.venv`, thay đường dẫn Python trong lệnh bằng `python`. Xử lý ảnh truyền thống và tham chiếu ảnh tốt hoạt động khi chưa cài PyTorch.
-
-## Có thể thực hiện
-
-- Tính mm/pixel, số pixel trên bề rộng xước, giới hạn phơi sáng do chuyển động và ảnh hưởng của resize.
-- Đọc bộ ảnh có manifest, kiểm tra ảnh/mask, group trùng giữa các tập và ảnh trùng nội dung chính xác.
-- Vẽ/tẩy mask bằng chuột, hoàn tác, tải PNG hoặc lưu vào bộ dữ liệu. Khi lưu, chương trình giữ bản manifest cũ và phiên bản mask cũ.
-- Phát hiện bằng top-hat/black-hat đa kích thước, lựa chọn xước sáng/tối.
-- Học mô hình thống kê từ ảnh train/OK đã căn chỉnh; lưu/nạp `.npz`.
-- Huấn luyện Tiny U-Net cục bộ bằng BCE + Dice, chọn checkpoint trên val; lưu/nạp `.pt` với `weights_only=True`.
-- Suy luận U-Net theo mảnh 256 px, chồng lấn 32 px và ghép có trọng số, giữ kích thước ảnh gốc.
-- Kết hợp điểm của 2–8 ảnh đã căn chỉnh từ nhiều hướng chiếu bằng phép max, với morphology hoặc U-Net.
-- Giới hạn ROI; phân tích vùng, đường tâm, bề rộng xấp xỉ và kích thước vật lý sau hiệu chuẩn.
-- Trả `OK`, `NG` hoặc `REVIEW`, xuất ảnh phủ vùng, mask, điểm float32, CSV và báo cáo JSON.
-- Đánh giá từng ảnh, IoU/Dice, tỷ lệ bỏ sót/loại nhầm/kiểm tra lại và độ trễ offline.
-- Quét ngưỡng chỉ trên val; giữ test cho đánh giá cuối.
-
-## Dùng dữ liệu của bạn
-
-Chọn **Thư mục của tôi** ở thanh bên, nhập thư mục có `manifest.csv`:
-
-```text
-my_dataset/
-  manifest.csv
-  images/
-    a.png
-    b.png
-    c.png
-  masks/
-    a.png
-    c.png
-```
-
-```csv
-image,mask,label,group,split
-images/a.png,masks/a.png,1,product_001,train
-images/b.png,,0,product_002,val
-images/c.png,masks/c.png,1,product_003,test
-```
-
-- `image`, `mask`: đường dẫn tương đối trong bộ dữ liệu; `mask` có thể bỏ trống.
-- `label`: nhãn QA toàn sản phẩm, `0` = OK, `1` = NG.
-- `group`: đơn vị phải giữ chung một tập, ví dụ sản phẩm, chuỗi chụp hoặc lô.
-- `split`: `train`, `val`, `test`.
-- Mask: nền bằng 0, vùng xước > 0, cùng kích thước ảnh. Hỗ trợ cả mask 0/1 và 0/255.
-- Ảnh OK không có mask được xem là mask rỗng. Nếu có dấu vết được chấp nhận theo QA, hãy cung cấp mask tương ứng.
-- Huấn luyện U-Net cần mask cho mọi ảnh NG của train/val; ảnh OK có thể dùng mask rỗng ngầm định.
-- Nhãn QA phải đúng với ROI và tiêu chuẩn dài/rộng đang áp dụng. Đổi tiêu chuẩn có thể đòi hỏi đánh giá lại nhãn.
-
-Bộ ví dụ nhỏ ở trên minh họa định dạng; huấn luyện/đánh giá thực tế cần nhiều mẫu hơn và có cả hai nhãn ở val/test.
-
-## Quy trình thực hành đầu tiên
-
-1. Mở **Thử nghiệm trên ảnh**, chọn một ảnh test/NG và thay ngưỡng/kernel.
-2. Vào **Đánh giá & tối ưu**, quét ngưỡng trên val, tải bảng kết quả và cấu hình.
-3. Giữ cấu hình, chọn test và chạy đánh giá cuối.
-4. Vào **Dữ liệu & huấn luyện**, học tham chiếu ảnh tốt; chọn thuật toán đó ở thanh bên, lặp lại bước 2–3.
-5. Nếu có PyTorch, huấn luyện U-Net, xem loss, chọn ngưỡng riêng trên val rồi đánh giá test.
-
-Các chỉ số trên demo tổng hợp chỉ kiểm tra luồng phần mềm. Cần đo lại trên dữ liệu thật từ điều kiện sản xuất mục tiêu.
-
-## CLI
-
-Các lệnh sau không cần mở giao diện:
-
-```powershell
+```bash
 python -m scratchlab.cli demo --output data/demo
 python -m scratchlab.cli audit --dataset data/demo
-python -m scratchlab.cli inspect data/demo/images/test/0061_NG.png --output artifacts/single
-python -m scratchlab.cli evaluate --dataset data/demo --split test --output artifacts/classical_test
 python -m scratchlab.cli sweep --dataset data/demo --output artifacts/classical_val
-python -m scratchlab.cli train-reference --dataset data/demo --output artifacts/reference.npz
-python -m scratchlab.cli evaluate --dataset data/demo --algorithm reference --model artifacts/reference.npz --config examples/reference_config.json --output artifacts/reference_test
-python -m scratchlab.cli train-unet --dataset data/demo --epochs 6 --output artifacts/unet.pt
+python -m scratchlab.cli evaluate --dataset data/demo --split test --output artifacts/classical_test
 ```
 
-Đối với U-Net, dùng `sweep --algorithm unet --model artifacts/unet.pt` để xem các ngưỡng trên val. Sau khi chọn, lưu ngưỡng vào một JSON giống `examples/inspection_config.json`, rồi chạy `evaluate --algorithm unet --model ... --config ... --split test`.
+Select thresholds on validation data and lock the configuration before evaluating on test data. For complete training commands, manifest format and model-loading options, see the [Vietnamese guide](README.vi.md).
 
-Repository có sẵn các mô hình demo đã chạy ở `examples/demo_models/demo_reference.npz` và `examples/demo_models/demo_unet.pt`. Có thể chọn thuật toán rồi nạp tệp tương ứng ở thanh bên. U-Net demo được huấn luyện 6 epoch; ngưỡng 0.08 trong `examples/unet_demo_config.json` được chọn bằng val tổng hợp. Đây là cấu hình riêng của demo, cần chọn lại khi đổi dữ liệu hoặc trọng số. Thư mục `artifacts/` dành cho kết quả mới tạo trên từng máy.
+## Repository structure
 
-```powershell
-python -m scratchlab.cli evaluate --dataset data/demo --algorithm unet --model examples/demo_models/demo_unet.pt --config examples/unet_demo_config.json --split test --output artifacts/demo_unet_test
-```
+| Path | Purpose |
+| --- | --- |
+| [app.py](app.py) | Streamlit research interface |
+| [scratchlab/](scratchlab/) | Detectors, image processing, datasets, evaluation, reporting and CLI |
+| [examples/](examples/) | Sample detector configurations, demo models and reports |
+| [docs/](docs/) | Design, exercises and demo results |
+| [tests/](tests/) | Automated application and pipeline tests |
 
-Các báo cáo mẫu được lưu trong `examples/demo_reports/`. Bộ ảnh ở `data/`, kết quả mới ở `artifacts/`, môi trường Python và cache được tạo cục bộ, không đưa vào Git.
+## Evaluation and limitations
 
-## Quy ước đánh giá
+The included [demo results](docs/KET_QUA_DEMO.md) use synthetic images (36 train, 14 validation and 16 test). They demonstrate software behavior, not production accuracy. Image-level classification and pixel-level segmentation quality are distinct; both must be assessed on representative real data.
 
-- `auto_recall = NG thực tế được trả NG / tổng NG thực tế`.
-- `miss_rate = NG thực tế được trả OK / tổng NG thực tế`.
-- `false_reject_rate = OK thực tế được trả NG / tổng OK thực tế`.
-- REVIEW báo riêng theo từng nhãn; không được tính thành phát hiện NG tự động. `auto_recall + miss_rate` có thể nhỏ hơn 1 vì còn REVIEW.
-- IoU/Dice gộp đếm pixel foreground, không cộng true-negative nền. Khi tất cả mask đều rỗng, chỉ số gộp là `null` thay vì tạo điểm hoàn hảo.
-- Ảnh NG thiếu mask vẫn được đánh giá nhãn toàn ảnh, không tham gia IoU/Dice. Báo cáo ghi số ảnh đã đánh giá mask.
-- Khi có ROI, chỉ số pixel tính trong ROI; nhãn toàn ảnh vẫn là nhãn trong manifest.
-- Thời gian đo là pipeline offline và giải mã ảnh, không gồm chụp camera, tải file qua web, giao diện, PLC hoặc năng suất chạy song song.
+The reference method is a local Gaussian baseline, not PatchCore or PaDiM. Tiny U-Net is a small experimental model. This version does not perform automatic image alignment, camera control, depth measurement or PLC integration. Physical measurements assume planar, uniform mm/pixel calibration. Offline pipeline timing does not represent line cycle time.
 
-## Phạm vi hiện tại
+## Tests
 
-Tham chiếu ảnh tốt là baseline Gaussian theo vị trí và đặc trưng cục bộ, **không phải PatchCore/PaDiM/EfficientAD**. Tiny U-Net là mô hình nhỏ huấn luyện từ đầu, chưa được kiểm chứng trên sản phẩm thật. Các điểm số giữa ba thuật toán không cùng ý nghĩa và cần ngưỡng riêng.
-
-Chương trình chưa tự căn chỉnh ảnh, điều khiển camera công nghiệp, đo chiều sâu hoặc giao tiếp PLC. Chiều dài là tổng đường tâm gồm các nhánh; bề rộng trung bình xấp xỉ diện tích/chiều dài. Hiệu chuẩn hiện giả định mm/pixel đồng đều trên mặt phẳng, chưa bù méo quang học hoặc phối cảnh.
-
-Ảnh uint16 được chia 257 về uint8, không tự kéo histogram theo từng ảnh. Dữ liệu camera 10/12-bit hoặc yêu cầu tương phản rất nhỏ cần quy đổi có hiệu chuẩn trước.
-
-## Kiểm tra
-
-```powershell
+```bash
 python -m pytest -q
 ```
 
-Các kiểm tra bao gồm xước sáng/tối, dấu vết dưới ngưỡng QA, ROI và REVIEW, đơn vị đo, chống rò rỉ dữ liệu, semantics của mask, thống kê đánh giá, xuất báo cáo, huấn luyện/suy luận U-Net và luồng giao diện Streamlit. Kiểm tra U-Net được bỏ qua nếu chưa cài PyTorch.
+Tests include detector behavior, ROI, mask semantics, data leakage checks, reports and UI workflows. Deep-learning tests require optional PyTorch.
 
-Xem [thiết kế hệ thống](docs/THIET_KE.md), [các bài thực hành](docs/THUC_HANH.md) và [kết quả chạy demo](docs/KET_QUA_DEMO.md).
+Do not commit production imagery, sensitive configuration, generated datasets or local results.
+
+## Verification checklist
+
+Run the included tests and synthetic CLI demo, then validate on independent real OK/NG images. Track image-level false positives, false negatives and pixel-level overlap separately.
+
+These are recommended verification steps, not a claim that this README update executed builds, tests or device integration. Record the environment, inputs and observed results before relying on the project.
+
+## License and attribution
+
+No root-level license file was found during this review. Do not assume permission to redistribute; retain original credits and check licenses in nested projects, external libraries and assets.
